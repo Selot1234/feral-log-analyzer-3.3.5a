@@ -39,6 +39,21 @@ for (const file of readdirSync(rawDir).filter((f) => f.endsWith('.json')).sort()
       rip: r2((d.clip?.rip ?? 0) / min), ripTime: r2((d.clip?.ripTime ?? 0) / min),
       rake: r2((d.clip?.rake ?? 0) / min), rakeTime: r2((d.clip?.rakeTime ?? 0) / min),
     },
+    // damage: average per cast (Rake and Rip include their ticks), bleed damage per second of uptime,
+    // melee damage per second. Used for fallbacks when a player never used an ability.
+    dmg: (() => {
+      const a = d.actions ?? {};
+      const of = (id) => a[`spell_id:${id}`] ?? { casts: 0, damage: 0 };
+      const per = (id) => (of(id).casts ? Math.round(of(id).damage / of(id).casts) : 0);
+      const melee = a['other_id:OtherActionAttack tag:1'] ?? { damage: 0 };
+      const ripUp = (target['49800'] ?? 0) || 1;
+      const rakeUp = (target['48574'] ?? 0) || 1;
+      return {
+        shred: per(ID.shred), mangle: per(ID.mangle), bite: per(ID.bite), rake: per(ID.rake), rip: per(ID.rip),
+        ripPerSec: Math.round(of(ID.rip).damage / ripUp), rakePerSec: Math.round(of(ID.rake).damage / rakeUp),
+        meleePerSec: Math.round(melee.damage / dur),
+      };
+    })(),
     waste: Math.round((d.energyWaste / min) * 10) / 10,
     gain: Math.round((d.energyGain / min) * 10) / 10,
   };

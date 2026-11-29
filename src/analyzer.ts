@@ -89,6 +89,8 @@ export interface Baseline {
   waste: number;
   gain: number;
   clip?: { rip: number; ripTime: number; rake: number; rakeTime: number };
+  /** sim damage: per cast (Rake/Rip incl. ticks), bleed damage per second of uptime, melee per second */
+  dmg?: { shred: number; mangle: number; bite: number; rake: number; rip: number; ripPerSec: number; rakePerSec: number; meleePerSec: number };
 }
 export type Baselines = Record<string, Baseline>;
 export type SimMode = 'solo' | 'raid';
@@ -797,11 +799,32 @@ export function analyze(ev: LogEvent[], guid: string, fight: Fight, cfgIn: Parti
 
 // ---------------------------------------------------------------- sim comparison
 
-const BASE_DURATIONS = [120, 180, 300];
+/** Linear blend of two baselines (numbers are blended recursively; everything else comes from `a`). */
+function lerpObj<T>(a: T, b: T, w: number): T {
+  if (typeof a === 'number' && typeof b === 'number') return (a + (b - a) * w) as T;
+  if (a && b && typeof a === 'object') {
+    const out: Record<string, unknown> = {};
+    const ra = a as Record<string, unknown>;
+    const rb = b as Record<string, unknown>;
+    for (const k of new Set([...Object.keys(ra), ...Object.keys(rb)])) {
+      out[k] = k in ra && k in rb ? lerpObj(ra[k], rb[k], w) : (ra[k] ?? (typeof rb[k] === 'number' ? (rb[k] as number) * w : rb[k]));
+    }
+    return out as T;
+  }
+  return a;
+}
 
+/** Sim baseline for a fight length, interpolated between the simulated durations around it. */
 export function pickBaseline(b: Baselines, mode: SimMode, phase: GearPhase, dur: number): Baseline {
-  const best = BASE_DURATIONS.reduce((p, d) => (Math.abs(d - dur) < Math.abs(p - dur) ? d : p));
-  return b[`${mode}_${phase}_${best}`];
+  const prefix = `${mode}_${phase}_`;
+  const durs = Object.keys(b).filter((k) => k.startsWith(prefix)).map((k) => +k.slice(prefix.length)).sort((x, y) => x - y);
+  if (!durs.length) throw new Error(`no sim baseline for ${mode} ${phase}`);
+  if (dur <= durs[0]) return b[prefix + durs[0]];
+  if (dur >= durs[durs.length - 1]) return b[prefix + durs[durs.length - 1]];
+  const hi = durs.findIndex((d) => d >= dur);
+  const d0 = durs[hi - 1], d1 = durs[hi];
+  const blended = lerpObj(b[prefix + d0], b[prefix + d1], (dur - d0) / (d1 - d0));
+  return { ...blended, dur: Math.round(dur) };
 }
 
 export const simGcdPerMin = (b: Baseline) => GCD_SKILLS.reduce((s, k) => s + b.cpm[k], 0);

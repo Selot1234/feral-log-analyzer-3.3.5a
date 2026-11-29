@@ -6,6 +6,7 @@ import {
   type SimMode, type Skill,
 } from './analyzer';
 import { loadFile } from './reader';
+import { potential, type Potential } from './potential';
 import { drawTimeline } from './timeline';
 import { esc } from './util';
 
@@ -13,6 +14,7 @@ const BASE = baselineJson as unknown as Baselines;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
+const pct1 = (x: number) => `${(Math.round(x * 1000) / 10).toFixed(1)}%`;
 const f1 = (x: number) => (Math.round(x * 10) / 10).toLocaleString('en-US');
 const f0 = (x: number) => Math.round(x).toLocaleString('en-US');
 const sgn = (x: number) => (Math.abs(x) < 0.05 ? '' : x > 0 ? '+' : '−') + f1(Math.abs(x));
@@ -27,7 +29,7 @@ let cats: Cat[] = [];
 let fights: Fight[] = [];
 let result: Analysis | null = null;
 /** analysis of every cat for the selected fight, for the comparison table */
-let everyone: { cat: Cat; index: number; a: Analysis }[] = [];
+let everyone: { cat: Cat; index: number; a: Analysis; fight: Fight; pot?: Potential | null }[] = [];
 const fightCache = new Map<string, Fight[]>();
 const fightsOf = (c: Cat) => {
   if (!fightCache.has(c.guid)) fightCache.set(c.guid, fightsFor(loader!.events, loader!.lean, c.guid));
@@ -87,10 +89,10 @@ function pickFight(autoBaseline: boolean) {
   if (!loader || !f) return;
   result = analyze(loader.events, cats[+selPlayer.value].guid, f, { costs });
   everyone = cats.flatMap((cat, index) => {
-    if (index === +selPlayer.value) return [{ cat, index, a: result! }];
+    if (index === +selPlayer.value) return [{ cat, index, a: result!, fight: f }];
     const list = fightsOf(cat);
     const j = matchFight(f, list);
-    return j >= 0 ? [{ cat, index, a: analyze(loader!.events, cat.guid, list[j], { costs }) }] : [];
+    return j >= 0 ? [{ cat, index, a: analyze(loader!.events, cat.guid, list[j], { costs }), fight: list[j] }] : [];
   });
   if (autoBaseline) {
     selMode.value = f.kind === 'boss' || !/dummy/i.test(f.targetName) ? 'raid' : 'solo';
@@ -140,18 +142,26 @@ function render() {
   const waste = (a.energy.waste / dur) * 60;
   const simGcd = simGcdPerMin(b);
   const modeText = selMode.value === 'solo' ? 'solo' : 'raid';
+  // potential for every cat in the fight (the others count as reference for forced downtime)
+  for (const x of everyone) {
+    const others = everyone.filter((y) => y !== x).map((y) => y.cat.guid);
+    x.pot = potential(loader!.events, loader!.lean, x.cat.guid, others, x.fight, x.a, b);
+  }
+  const pot = everyone.find((x) => x.index === +selPlayer.value)?.pot ?? null;
 
   $('out').innerHTML = `
   <section class="band"><div class="wrap verdict">
     <div><p class="muted small" style="margin:0 0 6px">${esc(fightTitle(a))} · compared with: ${modeText} sim, ${selPhase.value.toUpperCase()} gear, ${b.dur} s fight</p>${fightNotes(a)}
       <h1 class="headline">${esc(headline(fx.length, important))}</h1></div>
     <div class="kpis">
-      <div class="kpi"><span>DPS</span><b>${f0(a.dps)}</b><span>sim ${f0(b.dps)} (indicative, different gear)</span></div>
+      <div class="kpi"><span>DPS ${pot ? tag(pot.accuracy - 1, -0.04, -0.12) : ''}</span><b>${f0(a.dps)}</b><span>${pot ? `achievable ${f0(pot.achievableDps)} · ${pct1(pot.accuracy)}` : `sim ${f0(b.dps)} (different gear)`}</span></div>
       <div class="kpi"><span>GCDs per minute ${tag(a.gcd.perMin - simGcd, -1.5, -4)}</span><b>${f1(a.gcd.perMin)}</b><span>sim ${f1(simGcd)}</span></div>
       <div class="kpi"><span>Rip / Rake uptime ${tag(Math.min(a.uptime.rip - b.up.rip, a.uptime.rake - b.up.rake), -0.04, -0.12)}</span><b>${pct(a.uptime.rip)} / ${pct(a.uptime.rake)}</b><span>sim ${pct(b.up.rip)} / ${pct(b.up.rake)}</span></div>
       <div class="kpi"><span>Energy over cap ${tag(b.waste - waste, -10, -30)}</span><b>${f0(waste)}/min</b><span>sim ${f0(b.waste)}/min</span></div>
     </div>
   </div></section>
+
+  ${pot ? potentialHtml(pot) : ''}
 
   <section class="band tight"><div class="wrap">
     <div class="figwrap"><div class="fig" id="fig"><svg id="svg" role="img" aria-label="Fight timeline: energy, buffs, debuffs and ability uses"></svg><div class="tip" id="tip"></div></div>
@@ -204,6 +214,45 @@ function usageRow(label: string, you: number, sim: number) {
     <td><div class="bar"><i style="width:${((you / max) * 100).toFixed(1)}%"></i><u style="left:${((sim / max) * 100).toFixed(1)}%" title="sim"></u></div></td></tr>`;
 }
 
+const PROFILE_TEXT: Record<Potential['profile'], string> = {
+  stand: 'Stand-and-hit boss: the most reliable accuracy.',
+  movement: 'Boss with movement or phases: breaks where no cat could hit are left out, but treat accuracy as approximate.',
+  adds: 'Fight with adds: only the main target\'s bleeds are modelled and cats are often split across sides, so accuracy is approximate.',
+  trash: 'Not a boss: the whole fight counts as time you could hit.',
+};
+
+function potentialHtml(p: Potential) {
+  // waterfall: achievable → each cause → your DPS
+  const rows = [...p.rows].filter((r) => Math.abs(r.dps) >= 0.5).sort((x, y) => Math.abs(y.dps) - Math.abs(x.dps));
+  const steps: { label: string; detail: string; from: number; to: number; kind: 'total' | 'loss' | 'gain' }[] = [];
+  let run = p.achievableDps;
+  steps.push({ label: 'Achievable DPS', detail: 'sim usage and uptimes × your own damage per ability, over the time the boss could be hit', from: 0, to: run, kind: 'total' });
+  for (const r of rows) {
+    steps.push({ label: r.label, detail: r.detail, from: run, to: run - r.dps, kind: r.dps > 0 ? 'loss' : 'gain' });
+    run -= r.dps;
+  }
+  steps.push({ label: 'Your DPS', detail: '', from: 0, to: p.actualDps, kind: 'total' });
+  const vals = steps.flatMap((s) => (s.kind === 'total' ? [s.to] : [s.from, s.to]));
+  const hi = Math.max(...vals) * 1.01;
+  const lo = Math.max(0, Math.min(...steps.filter((s) => s.kind !== 'total').flatMap((s) => [s.from, s.to]), p.actualDps) * 0.97);
+  const x = (v: number) => (((Math.max(lo, v) - lo) / (hi - lo)) * 100).toFixed(2);
+  const bars = steps.map((s) => {
+    const a = s.kind === 'total' ? lo : Math.min(s.from, s.to);
+    const b = s.kind === 'total' ? s.to : Math.max(s.from, s.to);
+    const val = s.kind === 'total' ? f0(s.to) : `${s.kind === 'loss' ? '−' : '+'}${f0(Math.abs(s.from - s.to))}`;
+    return `<div class="wf-row ${s.kind}"><div class="wf-label">${esc(s.label)}${s.detail ? `<span>${esc(s.detail)}</span>` : ''}</div>
+      <div class="wf-track"><i style="left:${x(a)}%;width:${Math.max(0.4, +x(b) - +x(a)).toFixed(2)}%"></i></div><div class="wf-val">${val}</div></div>`;
+  }).join('');
+  const t = p.times;
+  const est = p.baseline.estimated.length ? ` Estimated from the sim's damage ratios (you never used them): ${p.baseline.estimated.map((k) => LABEL[k]).join(', ')}.` : '';
+  return `<section class="band tight"><div class="wrap"><div class="card">
+    <h2>Potential: ${f0(p.actualDps)} of ${f0(p.achievableDps)} achievable DPS · ${pct1(p.accuracy)}</h2>
+    <div class="wf">${bars}</div>
+    <p class="small muted">Red lowers your DPS, green is where you did more than the sim. Using an ability more than the sim (green) costs energy and GCDs elsewhere, so it usually shows up again as fewer Shreds or lower uptime (red).</p>
+    <p class="small muted">${esc(PROFILE_TEXT[p.profile])} Time the boss could be hit: ${fmtT(t.attackable)} of ${fmtT(t.fight)}${t.forcedDowntime > 3 ? ` (${fmtT(t.forcedDowntime)} where no cat could, not counted)` : ''}. Combo points rebuilt from hits and crits: ${p.combo.failN ? `${p.combo.failN - p.combo.failBad} of ${p.combo.failN} "requires combo points" messages agree with the model.` : 'no "requires combo points" messages to check against in this log.'} ${p.combo.wasted} points were generated at 5 (wasted).${esc(est)}</p>
+  </div></div></section>`;
+}
+
 function allFeralsCard(b: Baseline, simGcd: number) {
   const skills: Skill[] = ['shred', 'ff', 'rake', 'rip', 'roar', 'bite', 'mangle', 'tf', 'berserk'];
   const sel = +selPlayer.value;
@@ -218,6 +267,8 @@ function allFeralsCard(b: Baseline, simGcd: number) {
   return `<div class="card wide"><h2>Uses per minute · every feral in this fight</h2><div class="scroll"><table>
     <thead><tr><th>Ability</th>${head}<th class="n">Sim</th></tr></thead><tbody>
     <tr><td><b>DPS</b></td>${everyone.map(({ a, index }) => `<td class="n${index === sel ? ' me' : ''}"><b>${f0(a.dps)}</b></td>`).join('')}<td class="n muted">${f0(b.dps)}</td></tr>
+    <tr><td>Achievable DPS</td>${everyone.map(({ pot, index }) => `<td class="n${index === sel ? ' me' : ''}">${pot ? f0(pot.achievableDps) : '–'}</td>`).join('')}<td class="n muted"></td></tr>
+    <tr><td><b>Accuracy</b></td>${everyone.map(({ pot, index }) => `<td class="n${index === sel ? ' me' : ''} ${pot ? (pot.accuracy >= 0.96 ? 'pos' : pot.accuracy < 0.88 ? 'neg' : '') : ''}"><b>${pot ? pct1(pot.accuracy) : '–'}</b></td>`).join('')}<td class="n muted"></td></tr>
     ${rows}
     <tr><td><b>All GCDs</b></td>${everyone.map(({ a, index }) => cell(a.gcd.perMin, simGcd, index === sel)).join('')}<td class="n muted">${f1(simGcd)}</td></tr>
     </tbody></table></div>

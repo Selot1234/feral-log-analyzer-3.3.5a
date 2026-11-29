@@ -23,10 +23,10 @@ index e2052f4..654c3aa 100644
  			Timer:    druid.NewTimer(),
 diff --git a/sim/druid/feral/ac_scen_test.go b/sim/druid/feral/ac_scen_test.go
 new file mode 100644
-index 0000000..609783b
+index 0000000..33fe252
 --- /dev/null
 +++ b/sim/druid/feral/ac_scen_test.go
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,176 @@
 +package feral
 +
 +import (
@@ -103,6 +103,23 @@ index 0000000..609783b
 +			casts[fmt.Sprintf("%d", a.Id.GetSpellId())] += float64(c) / n
 +		}
 +		out["casts"] = casts
++		// damage, hits and crits per action (key: action id string incl. tag), averaged per iteration
++		dmg := map[string]map[string]float64{}
++		for _, a := range p.Actions {
++			k := a.Id.String()
++			m := dmg[k]
++			if m == nil {
++				m = map[string]float64{}
++				dmg[k] = m
++			}
++			for _, tg := range a.Targets {
++				m["casts"] += float64(tg.Casts) / n
++				m["hits"] += float64(tg.Hits) / n
++				m["crits"] += float64(tg.Crits) / n
++				m["damage"] += tg.Damage / n
++			}
++		}
++		out["actions"] = dmg
 +		au := map[string]float64{}
 +		for _, a := range p.Auras {
 +			au[fmt.Sprintf("%d", a.Id.GetSpellId())] = a.UptimeSecondsAvg

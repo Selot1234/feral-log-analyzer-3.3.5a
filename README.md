@@ -27,11 +27,13 @@ The sim baseline assumes a server-side change where the Omen of Clarity glyph ma
 ```
 src/
   analyzer.ts   log parser, boss pull detection and all metrics (pure functions, no DOM)
-  encounters.ts raid bosses by name: add raids here
+  encounters.ts raid bosses by name and fight profile: add raids here
+  combo.ts      combo point reconstruction
+  potential.ts  achievable DPS, accuracy and loss breakdown
   reader.ts     streams a File line by line (two passes) so 250 MB raid logs load in a few seconds
   timeline.ts   SVG fight timeline
   main.ts       UI
-  baseline.json sim reference numbers (24 scenarios)
+  baseline.json sim reference numbers (152 scenarios)
   style.css
 public/
   sample-t7-raid.txt  trimmed T7 raid night (Naxxramas, Obsidian Sanctum, Eye of Eternity, 3 ferals), loaded on start
@@ -39,9 +41,10 @@ public/
 tests/
   analyzer.test.ts tests against the dummy log
   raid.test.ts     boss detection and analysis on the raid sample
+  potential.test.ts combo points, sim-model consistency and the potential breakdown
 tools/baseline/
   wowsims.patch       changes to wowsims used to produce the baseline
-  run-sims.sh         runs the 24 sim scenarios (solo/raid × P1–P4 × 120/180/300 s)
+  run-sims.sh         runs the 152 sim scenarios (solo/raid × P1–P4 × 60–600 s every 30 s), in parallel
   build-baseline.mjs  turns the raw sim output into src/baseline.json
   raw/                raw sim output used for the current baseline
 ```
@@ -110,7 +113,7 @@ git clone https://github.com/wowsims/wotlk.git ../wotlk
 cd ../wotlk && git checkout 563e4a08cb15729f1fdcbcf68e6d68224553bfef
 git apply ../feral-log-analyzer/tools/baseline/wowsims.patch
 cd ../feral-log-analyzer
-tools/baseline/run-sims.sh ../wotlk     # ~5–10 min, writes tools/baseline/raw/*.json
+tools/baseline/run-sims.sh ../wotlk     # a few minutes on 4 cores, writes tools/baseline/raw/*.json
 npm run baseline                         # writes src/baseline.json
 ```
 
@@ -120,6 +123,19 @@ What the patch adds to wowsims:
 - counters for what consumed each Clearcasting proc, overwrites and expiries, and for Rip/Rake casts on an active bleed
 - `TestACScenario`: a configurable single-player sim (gear phase, glyphs, duration, `SOLO=1` for no raid buffs/debuffs) that dumps casts, uptimes, Clearcasting use and energy waste as JSON
 - `ROT_*` environment overrides for rotation parameters (used for experiments, defaults unchanged except `ROT_BITEE=55` in the runs)
+
+## Potential: how much DPS was there to get
+
+For every cat in every fight the page estimates the **achievable DPS** and your **accuracy** (your DPS / achievable), and splits the difference into causes.
+
+- **Baseline = your own damage in this fight.** Average damage per Shred, Mangle, Rake (initial hit) and Ferocious Bite (normalised to 5 combo points), Rip damage per second of uptime (normalised to 5 combo points), Rake damage per second of uptime, auto-attack damage per second with and without Savage Roar, and everything else (procs) per second. These already contain your gear, buffs, crits and the boss's armor.
+- **Usage = the sim.** Uses per minute, Rip/Rake/Savage Roar uptime for the same fight length (interpolated on a 30 s grid from 60 to 600 s). Shreds are adjusted for your Clearcasting luck: fewer procs than the sim's average means fewer expected Shreds.
+- **Achievable damage** = Σ (sim uses × your damage per use) + sim uptimes × your bleed and auto-attack damage per second, over the time the boss could be hit.
+- **Time the boss could be hit:** on bosses, when the raid was damaging the encounter and at least one cat (you or another) was hitting. When every cat stops (Sapphiron air phase, Heigan dance) it's the encounter's fault and doesn't count. Time you weren't hitting while other cats were is your downtime; time after you died is its own loss.
+- **Combo points** are rebuilt from the log: Shred, Mangle and Rake give 1 point on a hit and 2 on a crit (Primal Fury), finishers spend them, a missed finisher keeps them, switching targets loses them. On the T7 sample this agrees with 99.4% of the game's "That ability requires combo points" messages.
+- **Model check:** feeding the sim's own damage numbers into the same formula reproduces the sim's DPS within 0.05% for all 152 scenarios (a test).
+
+Fights are labelled stand-and-hit (Patchwerk, Loatheb, …: most reliable), movement/phases, or adds (approximate).
 
 ## Boss fights
 
