@@ -65,8 +65,16 @@ describe('potential', () => {
       const sum = p.rows.reduce((s, r) => s + r.dps, 0);
       expect(p.achievableDps - sum).toBeCloseTo(p.actualDps, 3);
     }
-    const shredLoss = ps.map((p) => p.rows.find((r) => r.key === 'shred')!.dps);
+    const shredLoss = ps.map((p) => p.rows.find((r) => r.key === 'shred')!.dps + p.rows.find((r) => r.key === 'ff')!.dps);
     expect(Math.max(...shredLoss)).toBe(shredLoss[2]);
+  });
+  it('missing Faerie Fires are not excused as Clearcasting bad luck', () => {
+    // Vigdis cast 6.9 FF/min vs the sim's ~8.9: those free Shreds must show up as a loss, so nobody tops 100%
+    const ps = ['Diandclaw', 'Vigdis', 'Catever'].map((n) => pot(raid, n, 'Patchwerk', 'raid', 'p2'));
+    for (const p of ps) expect(p.accuracy).toBeLessThan(1);
+    const vig = ps[1];
+    expect(vig.rows.find((r) => r.key === 'ff')!.dps).toBeGreaterThan(150);
+    expect(vig.ccAdjust).toBeGreaterThan(0); // fewer FF procs no longer lowers the expected Shreds
   });
   it('a death shows up as its own loss', () => {
     const p = pot(raid, 'Diandclaw', "Anub'Rekhan", 'raid', 'p2');

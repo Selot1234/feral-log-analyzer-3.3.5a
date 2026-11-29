@@ -45,6 +45,7 @@ export interface Potential {
 }
 
 const DIRECT: Skill[] = ['shred', 'mangle', 'rake', 'bite'];
+const CC_AURA = 16870;
 const JOIN_GAP = 5;
 const SR_BONUS = 1.33; // Savage Roar +30% physical damage, +3% with the glyph
 
@@ -208,11 +209,22 @@ export function potential(
   const whiteDownPerSec = srDownHit > 10 ? (white - whiteUp) / srDownHit : whiteUpPerSec / SR_BONUS;
   const otherPerSec = other / hitTime;
 
-  // ---- sim usage, with Shreds adjusted for your Clearcasting luck
-  const yourProcs = (a.cc.procs / hitTime) * 60;
+  // ---- sim usage, with Shreds adjusted for your Clearcasting luck.
+  // Only procs from auto-attacks are luck. With the glyph every Faerie Fire is a guaranteed proc,
+  // so Faerie Fire procs are part of how you play and must not lower the expected Shreds.
+  const ffTimes = ev.filter((e) => mine(e) && e.type === 'SPELL_CAST_SUCCESS' && e.t >= P0 && e.t <= P1 && skillOf(e) === 'ff').map((e) => e.t);
+  let randomProcs = 0;
+  for (const e of ev) {
+    if (e.t < P0) continue;
+    if (e.t > P1) break;
+    if (e.dst === guid && e.spellId === CC_AURA && (e.type === 'SPELL_AURA_APPLIED' || e.type === 'SPELL_AURA_REFRESH')
+      && !ffTimes.some((t) => Math.abs(t - e.t) < 0.15)) randomProcs++;
+  }
+  const yourRandom = (randomProcs / hitTime) * 60;
+  const simRandom = Math.max(0, b.cc.procs - b.cpm.ff);
   const ccUsed = Object.values(b.cc.use).reduce((s, v) => s + (v ?? 0), 0);
   const shredShare = ccUsed ? (b.cc.use.shred ?? 0) / ccUsed : 1;
-  const ccAdjust = (yourProcs - b.cc.procs) * shredShare;
+  const ccAdjust = (yourRandom - simRandom) * shredShare;
   const simCpm: Partial<Record<Skill, number>> = { ...b.cpm, shred: Math.max(0, b.cpm.shred + ccAdjust) };
 
   const P = DIRECT.reduce((s, k) => s + ((simCpm[k] ?? 0) / 60) * (avg[k] ?? 0), 0)
@@ -224,14 +236,26 @@ export function potential(
   // ---- where the difference went (damage → DPS over the whole fight)
   const rows: LossRow[] = [];
   const toDps = (dmg: number) => dmg / fullDur;
+  // Every Faerie Fire is a free Shred: the part of the missing Shreds explained by missing Faerie Fires
+  // gets its own row, so the cause is visible.
+  const yourFF = ((castsBy.ff ?? 0) / hitTime) * 60;
+  const ffShort = Math.max(0, b.cpm.ff - yourFF) * shredShare;
+  const shredShort = Math.max(0, (simCpm.shred ?? 0) - ((castsBy.shred ?? 0) / hitTime) * 60);
+  const ffPart = Math.min(ffShort, shredShort);
+  if (b.cpm.ff > 0) {
+    rows.push({
+      key: 'ff', label: 'Faerie Fire uses (free Shreds)', kind: 'ability', dps: toDps((ffPart / 60) * hitTime * (avg.shred ?? 0)),
+      detail: `${yourFF.toFixed(1)}/min vs sim ${b.cpm.ff.toFixed(1)}/min · each one is a guaranteed Clearcasting, i.e. a free Shred`,
+    });
+  }
   for (const k of DIRECT) {
     const you = ((castsBy[k] ?? 0) / hitTime) * 60;
     const sim = simCpm[k] ?? 0;
-    const lost = ((sim - you) / 60) * hitTime * (avg[k] ?? 0);
+    const lost = ((sim - you - (k === 'shred' ? ffPart : 0)) / 60) * hitTime * (avg[k] ?? 0);
     if (Math.abs(toDps(lost)) < 1 && !castsBy[k]) continue;
     rows.push({
-      key: k, label: `${LABEL[k]} uses`, kind: 'ability', dps: toDps(lost),
-      detail: `${you.toFixed(1)}/min vs sim ${sim.toFixed(1)}/min${k === 'mangle' && sim < 0.2 ? ' (this sim assumes a bear keeps Mangle up)' : ''}${k === 'shred' && Math.abs(ccAdjust) > 0.1 ? ` (sim adjusted ${ccAdjust > 0 ? '+' : ''}${ccAdjust.toFixed(1)} for your Clearcasting procs)` : ''} · ${Math.round(avg[k] ?? 0).toLocaleString('en-US')} per use${estimated.includes(k) ? ' (estimated)' : ''}`,
+      key: k, label: k === 'shred' ? 'Shred uses (other)' : `${LABEL[k]} uses`, kind: 'ability', dps: toDps(lost),
+      detail: `${you.toFixed(1)}/min vs sim ${sim.toFixed(1)}/min${k === 'mangle' && sim < 0.2 ? ' (this sim assumes a bear keeps Mangle up)' : ''}${k === 'shred' && Math.abs(ccAdjust) > 0.1 ? ` (sim adjusted ${ccAdjust > 0 ? '+' : ''}${ccAdjust.toFixed(1)} for your luck with auto-attack Clearcasting procs)` : ''}${k === 'shred' && ffPart > 0.05 ? `; ${ffPart.toFixed(1)}/min of the gap is the Faerie Fire row` : ''} · ${Math.round(avg[k] ?? 0).toLocaleString('en-US')} per use${estimated.includes(k) ? ' (estimated)' : ''}`,
     });
   }
   const upRow = (key: 'rip' | 'rake', perSec: number) => {
