@@ -6,3 +6,4 @@ dist
 WoWCombatLog*
 public/sample-log-raid.txt
 .idea
+"Claude outputs/" 
