@@ -1,0 +1,8 @@
+node_modules
+dist
+*.log
+.DS_Store
+# full combat logs are too big for git (GitHub rejects files over 100 MB)
+WoWCombatLog*
+public/sample-log-raid.txt
+.idea

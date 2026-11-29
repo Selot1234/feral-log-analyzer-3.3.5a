@@ -1,0 +1,902 @@
+{
+  "raid_p1_120": {
+    "dps": 8262,
+    "dur": 120,
+    "cpm": {
+      "shred": 24,
+      "mangle": 0,
+      "rake": 5.51,
+      "rip": 2.49,
+      "roar": 2.55,
+      "bite": 2.26,
+      "ff": 8.68,
+      "tf": 2,
+      "berserk": 0.5
+    },
+    "up": {
+      "roar": 0.984,
+      "rip": 0.869,
+      "rake": 0.819,
+      "mangle": 1
+    },
+    "cc": {
+      "procs": 14.95,
+      "overwrite": 1.68,
+      "expired": 0.02,
+      "use": {
+        "shred": 13.75
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 12.1,
+    "gain": 729.4
+  },
+  "raid_p1_180": {
+    "dps": 7992,
+    "dur": 180,
+    "cpm": {
+      "shred": 22.96,
+      "mangle": 0,
+      "rake": 5.62,
+      "rip": 2.4,
+      "roar": 2.48,
+      "bite": 2.22,
+      "ff": 9.01,
+      "tf": 2,
+      "berserk": 0.43
+    },
+    "up": {
+      "roar": 0.985,
+      "rip": 0.86,
+      "rake": 0.836,
+      "mangle": 1
+    },
+    "cc": {
+      "procs": 15.1,
+      "overwrite": 1.69,
+      "expired": 0.01,
+      "use": {
+        "shred": 13.74
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 8.3,
+    "gain": 727.5
+  },
+  "raid_p1_300": {
+    "dps": 7953,
+    "dur": 300,
+    "cpm": {
+      "shred": 22.84,
+      "mangle": 0,
+      "rake": 5.69,
+      "rip": 2.44,
+      "roar": 2.4,
+      "bite": 2.2,
+      "ff": 9.11,
+      "tf": 2,
+      "berserk": 0.4
+    },
+    "up": {
+      "roar": 0.988,
+      "rip": 0.876,
+      "rake": 0.846,
+      "mangle": 1
+    },
+    "cc": {
+      "procs": 15.07,
+      "overwrite": 1.66,
+      "expired": 0,
+      "use": {
+        "shred": 13.6
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 5.2,
+    "gain": 726
+  },
+  "raid_p2_120": {
+    "dps": 10787,
+    "dur": 120,
+    "cpm": {
+      "shred": 25.35,
+      "mangle": 0,
+      "rake": 4.42,
+      "rip": 2.98,
+      "roar": 2.58,
+      "bite": 2.07,
+      "ff": 8.69,
+      "tf": 2,
+      "berserk": 0.5
+    },
+    "up": {
+      "roar": 0.979,
+      "rip": 0.869,
+      "rake": 0.654,
+      "mangle": 1
+    },
+    "cc": {
+      "procs": 14.84,
+      "overwrite": 1.68,
+      "expired": 0.01,
+      "use": {
+        "shred": 14.19
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 12.3,
+    "gain": 731.9
+  },
+  "raid_p2_180": {
+    "dps": 10394,
+    "dur": 180,
+    "cpm": {
+      "shred": 24.24,
+      "mangle": 0,
+      "rake": 4.62,
+      "rip": 2.98,
+      "roar": 2.45,
+      "bite": 1.99,
+      "ff": 9.01,
+      "tf": 2,
+      "berserk": 0.44
+    },
+    "up": {
+      "roar": 0.981,
+      "rip": 0.875,
+      "rake": 0.684,
+      "mangle": 1
+    },
+    "cc": {
+      "procs": 15,
+      "overwrite": 1.7,
+      "expired": 0.01,
+      "use": {
+        "shred": 14.19
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 8.4,
+    "gain": 730.1
+  },
+  "raid_p2_300": {
+    "dps": 10310,
+    "dur": 300,
+    "cpm": {
+      "shred": 24.1,
+      "mangle": 0,
+      "rake": 4.73,
+      "rip": 3.01,
+      "roar": 2.35,
+      "bite": 1.96,
+      "ff": 9.11,
+      "tf": 2,
+      "berserk": 0.4
+    },
+    "up": {
+      "roar": 0.983,
+      "rip": 0.887,
+      "rake": 0.701,
+      "mangle": 1
+    },
+    "cc": {
+      "procs": 14.96,
+      "overwrite": 1.67,
+      "expired": 0.01,
+      "use": {
+        "shred": 14.05
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 5.4,
+    "gain": 728.5
+  },
+  "raid_p3_120": {
+    "dps": 12328,
+    "dur": 120,
+    "cpm": {
+      "shred": 25,
+      "mangle": 0,
+      "rake": 4.35,
+      "rip": 2.99,
+      "roar": 2.53,
+      "bite": 2.21,
+      "ff": 8.72,
+      "tf": 2,
+      "berserk": 0.5
+    },
+    "up": {
+      "roar": 0.98,
+      "rip": 0.875,
+      "rake": 0.862,
+      "mangle": 1
+    },
+    "cc": {
+      "procs": 15.24,
+      "overwrite": 1.73,
+      "expired": 0,
+      "use": {
+        "shred": 14
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 11.9,
+    "gain": 730.3
+  },
+  "raid_p3_180": {
+    "dps": 11893,
+    "dur": 180,
+    "cpm": {
+      "shred": 23.95,
+      "mangle": 0,
+      "rake": 4.45,
+      "rip": 3,
+      "roar": 2.4,
+      "bite": 2.11,
+      "ff": 9.04,
+      "tf": 2,
+      "berserk": 0.44
+    },
+    "up": {
+      "roar": 0.983,
+      "rip": 0.882,
+      "rake": 0.882,
+      "mangle": 1
+    },
+    "cc": {
+      "procs": 15.39,
+      "overwrite": 1.74,
+      "expired": 0.01,
+      "use": {
+        "shred": 13.98
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 8.1,
+    "gain": 728.5
+  },
+  "raid_p3_300": {
+    "dps": 11814,
+    "dur": 300,
+    "cpm": {
+      "shred": 23.84,
+      "mangle": 0,
+      "rake": 4.52,
+      "rip": 3.03,
+      "roar": 2.31,
+      "bite": 2.08,
+      "ff": 9.15,
+      "tf": 2,
+      "berserk": 0.4
+    },
+    "up": {
+      "roar": 0.985,
+      "rip": 0.894,
+      "rake": 0.896,
+      "mangle": 1
+    },
+    "cc": {
+      "procs": 15.35,
+      "overwrite": 1.72,
+      "expired": 0,
+      "use": {
+        "shred": 13.83
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 5.1,
+    "gain": 727.1
+  },
+  "raid_p4_120": {
+    "dps": 16913,
+    "dur": 120,
+    "cpm": {
+      "shred": 24.23,
+      "mangle": 0,
+      "rake": 5.58,
+      "rip": 3.02,
+      "roar": 2.52,
+      "bite": 2.32,
+      "ff": 8.67,
+      "tf": 2,
+      "berserk": 0.5
+    },
+    "up": {
+      "roar": 0.98,
+      "rip": 0.883,
+      "rake": 0.828,
+      "mangle": 1
+    },
+    "cc": {
+      "procs": 14.86,
+      "overwrite": 1.65,
+      "expired": 0.01,
+      "use": {
+        "shred": 13.7
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 12.2,
+    "gain": 731.3
+  },
+  "raid_p4_180": {
+    "dps": 16398,
+    "dur": 180,
+    "cpm": {
+      "shred": 23.22,
+      "mangle": 0,
+      "rake": 5.67,
+      "rip": 3.02,
+      "roar": 2.37,
+      "bite": 2.25,
+      "ff": 9.01,
+      "tf": 2,
+      "berserk": 0.42
+    },
+    "up": {
+      "roar": 0.983,
+      "rip": 0.89,
+      "rake": 0.841,
+      "mangle": 1
+    },
+    "cc": {
+      "procs": 15.02,
+      "overwrite": 1.66,
+      "expired": 0.01,
+      "use": {
+        "shred": 13.68
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 8.4,
+    "gain": 729.4
+  },
+  "raid_p4_300": {
+    "dps": 16239,
+    "dur": 300,
+    "cpm": {
+      "shred": 23.1,
+      "mangle": 0,
+      "rake": 5.75,
+      "rip": 3.06,
+      "roar": 2.27,
+      "bite": 2.23,
+      "ff": 9.12,
+      "tf": 2,
+      "berserk": 0.4
+    },
+    "up": {
+      "roar": 0.985,
+      "rip": 0.903,
+      "rake": 0.853,
+      "mangle": 1
+    },
+    "cc": {
+      "procs": 14.97,
+      "overwrite": 1.64,
+      "expired": 0.01,
+      "use": {
+        "shred": 13.52
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 5.3,
+    "gain": 727.8
+  },
+  "solo_p1_120": {
+    "dps": 5172,
+    "dur": 120,
+    "cpm": {
+      "shred": 22.11,
+      "mangle": 1.01,
+      "rake": 5.55,
+      "rip": 2.47,
+      "roar": 2.57,
+      "bite": 2.09,
+      "ff": 8.77,
+      "tf": 2,
+      "berserk": 0.5
+    },
+    "up": {
+      "roar": 0.984,
+      "rip": 0.858,
+      "rake": 0.826,
+      "mangle": 0.993
+    },
+    "cc": {
+      "procs": 13.54,
+      "overwrite": 1.39,
+      "expired": 0,
+      "use": {
+        "mangle": 0.75,
+        "shred": 11.9
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 11.4,
+    "gain": 729.3
+  },
+  "solo_p1_180": {
+    "dps": 5062,
+    "dur": 180,
+    "cpm": {
+      "shred": 21.16,
+      "mangle": 1.01,
+      "rake": 5.65,
+      "rip": 2.38,
+      "roar": 2.49,
+      "bite": 2.06,
+      "ff": 9.07,
+      "tf": 2,
+      "berserk": 0.44
+    },
+    "up": {
+      "roar": 0.986,
+      "rip": 0.852,
+      "rake": 0.841,
+      "mangle": 0.99
+    },
+    "cc": {
+      "procs": 13.84,
+      "overwrite": 1.42,
+      "expired": 0,
+      "use": {
+        "mangle": 0.69,
+        "shred": 12.06
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 7.8,
+    "gain": 727.6
+  },
+  "solo_p1_300": {
+    "dps": 5087,
+    "dur": 300,
+    "cpm": {
+      "shred": 21.17,
+      "mangle": 1.01,
+      "rake": 5.72,
+      "rip": 2.41,
+      "roar": 2.41,
+      "bite": 2.03,
+      "ff": 9.14,
+      "tf": 2,
+      "berserk": 0.4
+    },
+    "up": {
+      "roar": 0.988,
+      "rip": 0.865,
+      "rake": 0.851,
+      "mangle": 0.988
+    },
+    "cc": {
+      "procs": 13.9,
+      "overwrite": 1.42,
+      "expired": 0,
+      "use": {
+        "mangle": 0.57,
+        "shred": 12.11
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 5,
+    "gain": 726.1
+  },
+  "solo_p2_120": {
+    "dps": 6708,
+    "dur": 120,
+    "cpm": {
+      "shred": 22.9,
+      "mangle": 1.01,
+      "rake": 5.06,
+      "rip": 2.96,
+      "roar": 2.63,
+      "bite": 1.97,
+      "ff": 8.76,
+      "tf": 2,
+      "berserk": 0.5
+    },
+    "up": {
+      "roar": 0.978,
+      "rip": 0.859,
+      "rake": 0.749,
+      "mangle": 0.99
+    },
+    "cc": {
+      "procs": 13.44,
+      "overwrite": 1.4,
+      "expired": 0.01,
+      "use": {
+        "mangle": 0.77,
+        "shred": 12.34
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 11.5,
+    "gain": 732
+  },
+  "solo_p2_180": {
+    "dps": 6535,
+    "dur": 180,
+    "cpm": {
+      "shred": 21.93,
+      "mangle": 1.01,
+      "rake": 5.22,
+      "rip": 2.96,
+      "roar": 2.5,
+      "bite": 1.85,
+      "ff": 9.07,
+      "tf": 2,
+      "berserk": 0.45
+    },
+    "up": {
+      "roar": 0.981,
+      "rip": 0.868,
+      "rake": 0.772,
+      "mangle": 0.988
+    },
+    "cc": {
+      "procs": 13.75,
+      "overwrite": 1.44,
+      "expired": 0,
+      "use": {
+        "mangle": 0.7,
+        "shred": 12.52
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 7.9,
+    "gain": 730.1
+  },
+  "solo_p2_300": {
+    "dps": 6543,
+    "dur": 300,
+    "cpm": {
+      "shred": 21.91,
+      "mangle": 1.01,
+      "rake": 5.34,
+      "rip": 2.99,
+      "roar": 2.4,
+      "bite": 1.82,
+      "ff": 9.13,
+      "tf": 2,
+      "berserk": 0.4
+    },
+    "up": {
+      "roar": 0.983,
+      "rip": 0.879,
+      "rake": 0.79,
+      "mangle": 0.987
+    },
+    "cc": {
+      "procs": 13.8,
+      "overwrite": 1.43,
+      "expired": 0,
+      "use": {
+        "mangle": 0.57,
+        "shred": 12.59
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 5.2,
+    "gain": 728.7
+  },
+  "solo_p3_120": {
+    "dps": 7614,
+    "dur": 120,
+    "cpm": {
+      "shred": 23,
+      "mangle": 1.01,
+      "rake": 4.4,
+      "rip": 2.97,
+      "roar": 2.58,
+      "bite": 2.12,
+      "ff": 8.83,
+      "tf": 2,
+      "berserk": 0.5
+    },
+    "up": {
+      "roar": 0.979,
+      "rip": 0.865,
+      "rake": 0.872,
+      "mangle": 0.991
+    },
+    "cc": {
+      "procs": 13.78,
+      "overwrite": 1.42,
+      "expired": 0,
+      "use": {
+        "mangle": 0.77,
+        "shred": 12.1
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 11.1,
+    "gain": 730.6
+  },
+  "solo_p3_180": {
+    "dps": 7429,
+    "dur": 180,
+    "cpm": {
+      "shred": 22.06,
+      "mangle": 1.01,
+      "rake": 4.48,
+      "rip": 2.98,
+      "roar": 2.45,
+      "bite": 1.99,
+      "ff": 9.11,
+      "tf": 2,
+      "berserk": 0.45
+    },
+    "up": {
+      "roar": 0.982,
+      "rip": 0.874,
+      "rake": 0.887,
+      "mangle": 0.989
+    },
+    "cc": {
+      "procs": 14.07,
+      "overwrite": 1.45,
+      "expired": 0.01,
+      "use": {
+        "mangle": 0.7,
+        "shred": 12.24
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 7.6,
+    "gain": 728.7
+  },
+  "solo_p3_300": {
+    "dps": 7462,
+    "dur": 300,
+    "cpm": {
+      "shred": 22.1,
+      "mangle": 1.01,
+      "rake": 4.54,
+      "rip": 3,
+      "roar": 2.35,
+      "bite": 1.94,
+      "ff": 9.18,
+      "tf": 2,
+      "berserk": 0.4
+    },
+    "up": {
+      "roar": 0.984,
+      "rip": 0.886,
+      "rake": 0.899,
+      "mangle": 0.988
+    },
+    "cc": {
+      "procs": 14.14,
+      "overwrite": 1.45,
+      "expired": 0,
+      "use": {
+        "mangle": 0.58,
+        "shred": 12.31
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 4.8,
+    "gain": 727.2
+  },
+  "solo_p4_120": {
+    "dps": 10587,
+    "dur": 120,
+    "cpm": {
+      "shred": 22.25,
+      "mangle": 1.01,
+      "rake": 5.6,
+      "rip": 3.01,
+      "roar": 2.54,
+      "bite": 2.23,
+      "ff": 8.75,
+      "tf": 2,
+      "berserk": 0.5
+    },
+    "up": {
+      "roar": 0.98,
+      "rip": 0.88,
+      "rake": 0.83,
+      "mangle": 0.993
+    },
+    "cc": {
+      "procs": 13.46,
+      "overwrite": 1.38,
+      "expired": 0.02,
+      "use": {
+        "mangle": 0.71,
+        "shred": 11.86
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 11.3,
+    "gain": 731.1
+  },
+  "solo_p4_180": {
+    "dps": 10376,
+    "dur": 180,
+    "cpm": {
+      "shred": 21.35,
+      "mangle": 1.01,
+      "rake": 5.68,
+      "rip": 3.02,
+      "roar": 2.41,
+      "bite": 2.13,
+      "ff": 9.06,
+      "tf": 2,
+      "berserk": 0.43
+    },
+    "up": {
+      "roar": 0.983,
+      "rip": 0.887,
+      "rake": 0.842,
+      "mangle": 0.99
+    },
+    "cc": {
+      "procs": 13.76,
+      "overwrite": 1.41,
+      "expired": 0.01,
+      "use": {
+        "mangle": 0.64,
+        "shred": 12.03
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 7.8,
+    "gain": 729.3
+  },
+  "solo_p4_300": {
+    "dps": 10393,
+    "dur": 300,
+    "cpm": {
+      "shred": 21.4,
+      "mangle": 1.01,
+      "rake": 5.75,
+      "rip": 3.05,
+      "roar": 2.31,
+      "bite": 2.08,
+      "ff": 9.14,
+      "tf": 2,
+      "berserk": 0.4
+    },
+    "up": {
+      "roar": 0.985,
+      "rip": 0.899,
+      "rake": 0.853,
+      "mangle": 0.988
+    },
+    "cc": {
+      "procs": 13.81,
+      "overwrite": 1.4,
+      "expired": 0,
+      "use": {
+        "mangle": 0.54,
+        "shred": 12.07
+      }
+    },
+    "clip": {
+      "rip": 0,
+      "ripTime": 0,
+      "rake": 0,
+      "rakeTime": 0
+    },
+    "waste": 5,
+    "gain": 727.9
+  }
+}

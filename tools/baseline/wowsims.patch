@@ -1,0 +1,497 @@
+diff --git a/sim/druid/faerie_fire.go b/sim/druid/faerie_fire.go
+index e2052f4..654c3aa 100644
+--- a/sim/druid/faerie_fire.go
++++ b/sim/druid/faerie_fire.go
+@@ -1,6 +1,7 @@
+ package druid
+ 
+ import (
++	"os"
+ 	"time"
+ 
+ 	"github.com/wowsims/wotlk/sim/core"
+@@ -24,6 +25,10 @@ func (druid *Druid) registerFaerieFireSpell() {
+ 		gcd = time.Second
+ 		ignoreHaste = true
+ 		flags = core.SpellFlagNone
++		if os.Getenv("AC_FF") == "1" {
++			// AzerothCore: FF (Feral) passes spell_dru_omen_of_clarity::CheckProc (druid, non-damage, no shapeshift aura)
++			flags = SpellFlagOmenTrigger
++		}
+ 		formMask = Cat | Bear
+ 		cd = core.Cooldown{
+ 			Timer:    druid.NewTimer(),
+diff --git a/sim/druid/feral/ac_scen_test.go b/sim/druid/feral/ac_scen_test.go
+new file mode 100644
+index 0000000..609783b
+--- /dev/null
++++ b/sim/druid/feral/ac_scen_test.go
+@@ -0,0 +1,159 @@
++package feral
++
++import (
++	"encoding/json"
++	"fmt"
++	"os"
++	"strconv"
++	"strings"
++	"testing"
++
++	"github.com/wowsims/wotlk/sim/core"
++	"github.com/wowsims/wotlk/sim/core/proto"
++	"github.com/wowsims/wotlk/sim/druid"
++)
++
++func TestACScenario(t *testing.T) {
++	gear := os.Getenv("AC_GEAR")
++	if gear == "" {
++		gear = "p4"
++	}
++	gm := map[string]int32{"ooc": int32(proto.DruidMajorGlyph_GlyphOfOmenOfClarity), "shred": int32(proto.DruidMajorGlyph_GlyphOfShred), "rip": int32(proto.DruidMajorGlyph_GlyphOfRip), "berserk": int32(proto.DruidMajorGlyph_GlyphOfBerserk), "roar": int32(proto.DruidMajorGlyph_GlyphOfSavageRoar), "mangle": int32(proto.DruidMajorGlyph_GlyphOfMangle)}
++	gl := strings.Split(os.Getenv("GLYPHS"), ",")
++	if os.Getenv("GLYPHS") == "" {
++		gl = []string{"shred", "rip", "berserk"}
++	}
++	glyphs := &proto.Glyphs{Major1: gm[gl[0]], Major2: gm[gl[1]], Major3: gm[gl[2]], Minor1: int32(proto.DruidMinorGlyph_GlyphOfTheWild)}
++	iters := int32(20000)
++	if v, err := strconv.Atoi(os.Getenv("ITERS")); err == nil {
++		iters = int32(v)
++	}
++	dur := 300.0
++	if v, err := strconv.ParseFloat(os.Getenv("DUR"), 64); err == nil {
++		dur = v
++	}
++	rsr := &proto.RaidSimRequest{
++		Raid: core.SinglePlayerRaidProto(
++			&proto.Player{
++				Race:          proto.Race_RaceTauren,
++				Class:         proto.Class_ClassDruid,
++				Equipment:     core.GetGearSet("../../../ui/feral_druid/gear_sets", gear).GearSet,
++				Consumes:      FullConsumes,
++				Spec:          PlayerOptionsMonoCat,
++				Buffs:         pick(os.Getenv("SOLO") != "", &proto.IndividualBuffs{}, core.FullIndividualBuffs),
++				Glyphs:        glyphs,
++				TalentsString: StandardTalents,
++				Rotation:      aplRot(),
++				BonusStats:    bonusStats(),
++			},
++			pick(os.Getenv("SOLO") != "", &proto.PartyBuffs{}, core.FullPartyBuffs),
++			pick(os.Getenv("SOLO") != "", &proto.RaidBuffs{}, core.FullRaidBuffs),
++			pick(os.Getenv("SOLO") != "", &proto.Debuffs{}, core.FullDebuffs)),
++		Encounter: &proto.Encounter{
++			Duration:          dur,
++			DurationVariation: envDurVar(),
++			Targets:           []*proto.Target{core.NewDefaultTarget()},
++		},
++		SimOptions: &proto.SimOptions{Iterations: iters, IsTest: true, RandomSeed: 101},
++	}
++	res := core.RunRaidSim(rsr)
++	if res.ErrorResult != "" {
++		t.Fatal(res.ErrorResult)
++	}
++	p := res.RaidMetrics.Parties[0].Players[0]
++	fmt.Printf("RESULT %s dps=%.1f stdev=%.1f\n", os.Getenv("TAG"), p.Dps.Avg, p.Dps.Stdev)
++	if os.Getenv("JSONOUT") != "" {
++		n := float64(iters)
++		out := map[string]interface{}{"tag": os.Getenv("TAG"), "dur": dur, "dps": p.Dps.Avg}
++		casts := map[string]float64{}
++		for _, a := range p.Actions {
++			c := 0
++			for _, tg := range a.Targets {
++				c += int(tg.Casts)
++			}
++			casts[fmt.Sprintf("%d", a.Id.GetSpellId())] += float64(c) / n
++		}
++		out["casts"] = casts
++		au := map[string]float64{}
++		for _, a := range p.Auras {
++			au[fmt.Sprintf("%d", a.Id.GetSpellId())] = a.UptimeSecondsAvg
++		}
++		out["auras"] = au
++		ta := map[string]float64{}
++		for _, a := range res.EncounterMetrics.Targets[0].Auras {
++			ta[fmt.Sprintf("%d", a.Id.GetSpellId())+"|"+a.Id.String()] = a.UptimeSecondsAvg
++		}
++		out["targetAuras"] = ta
++		gain, actual := 0.0, 0.0
++		for _, r := range p.Resources {
++			if r.Type == proto.ResourceType_ResourceTypeEnergy && r.Gain > 0 {
++				gain += r.Gain
++				actual += r.ActualGain
++			}
++		}
++		out["energyGain"] = gain / n
++		out["energyWaste"] = (gain - actual) / n
++		cc := map[string]float64{}
++		for k, v := range druid.AcCcUse {
++			cc[fmt.Sprintf("%d", k)] = float64(v) / n
++		}
++		out["ccUse"] = cc
++		out["ccExpired"] = float64(druid.AcCcExpired) / n
++		out["ccOverwrite"] = float64(druid.AcCcOverwrite) / n
++		out["ccProcs"] = float64(druid.AcCcProcs) / n
++		clip := map[string]float64{}
++		for k, v := range druid.AcClip {
++			clip[k] = float64(v) / n
++			clip[k+"Time"] = druid.AcClipTime[k] / n
++		}
++		out["clip"] = clip
++		b, _ := json.Marshal(out)
++		os.WriteFile(os.Getenv("JSONOUT"), b, 0644)
++	}
++	for _, a := range p.Auras {
++		if a.Id.GetSpellId() == 16870 {
++			fmt.Printf("  clearcasting procs/iter=%.2f uptime=%.3f\n", a.ProcsAvg, a.UptimeSecondsAvg)
++		}
++	}
++}
++
++func aplRot() *proto.APLRotation {
++	r := core.GetAplRotation("../../../ui/feral_druid/apls", "default").Rotation
++	if os.Getenv("AC_FLOWER") == "1" {
++		for _, it := range r.PriorityList {
++			if a := it.Action.GetCatOptimalRotationAction(); a != nil {
++				a.FlowerWeave = true
++			}
++		}
++	}
++	return r
++}
++
++func bonusStats() *proto.UnitStats {
++	v := os.Getenv("BONUS")
++	if v == "" {
++		return nil
++	}
++	arr := make([]float64, int(proto.Stat_StatArmorPenetration)+30)
++	for _, kv := range strings.Split(v, ",") {
++		p := strings.Split(kv, ":")
++		i, _ := strconv.Atoi(p[0])
++		f, _ := strconv.ParseFloat(p[1], 64)
++		arr[i] += f
++	}
++	return &proto.UnitStats{Stats: arr}
++}
++
++func envDurVar() float64 {
++	if v, err := strconv.ParseFloat(os.Getenv("DURVAR"), 64); err == nil {
++		return v
++	}
++	return 30
++}
++
++func pick[T any](c bool, a, b T) T {
++	if c {
++		return a
++	}
++	return b
++}
+diff --git a/sim/druid/feral/ac_stats_test.go b/sim/druid/feral/ac_stats_test.go
+new file mode 100644
+index 0000000..dabb39a
+--- /dev/null
++++ b/sim/druid/feral/ac_stats_test.go
+@@ -0,0 +1,27 @@
++package feral
++
++import (
++	"fmt"
++	"os"
++	"testing"
++
++	"github.com/wowsims/wotlk/sim/core"
++	"github.com/wowsims/wotlk/sim/core/proto"
++)
++
++func TestACStats(t *testing.T) {
++	gear := os.Getenv("AC_GEAR")
++	if gear == "" {
++		gear = "p4"
++	}
++	raid := core.SinglePlayerRaidProto(&proto.Player{
++		Race: proto.Race_RaceTauren, Class: proto.Class_ClassDruid,
++		Equipment: core.GetGearSet("../../../ui/feral_druid/gear_sets", gear).GearSet,
++		Consumes: FullConsumes, Spec: PlayerOptionsMonoCat, Buffs: core.FullIndividualBuffs,
++		TalentsString: StandardTalents, Rotation: aplRot(),
++	}, core.FullPartyBuffs, core.FullRaidBuffs, core.FullDebuffs)
++	res := core.ComputeStats(&proto.ComputeStatsRequest{Raid: raid})
++	p := res.RaidStats.Parties[0].Players[0]
++	a := int(proto.Stat_StatAgility)
++	fmt.Printf("STATS %s base=%.0f gear=%.0f talents=%.0f buffs=%.0f consumes=%.0f final=%.0f\n", gear, p.BaseStats.Stats[a], p.GearStats.Stats[a], p.TalentsStats.Stats[a], p.BuffsStats.Stats[a], p.ConsumesStats.Stats[a], p.FinalStats.Stats[a])
++}
+diff --git a/sim/druid/feral/env_overrides.go b/sim/druid/feral/env_overrides.go
+new file mode 100644
+index 0000000..e85b37d
+--- /dev/null
++++ b/sim/druid/feral/env_overrides.go
+@@ -0,0 +1,63 @@
++package feral
++
++import (
++	"os"
++	"strconv"
++	"time"
++
++	"github.com/wowsims/wotlk/sim/core/proto"
++)
++
++var envFixBerserk = os.Getenv("ROT_FIXBERSERK") == "1"
++
++func envF(name string) (float64, bool) {
++	v := os.Getenv(name)
++	if v == "" {
++		return 0, false
++	}
++	f, err := strconv.ParseFloat(v, 64)
++	return f, err == nil
++}
++
++func envOr(name string, d float64) float64 {
++	if f, ok := envF(name); ok {
++		return f
++	}
++	return d
++}
++
++func applyEnvOverrides(cat *FeralDruid) {
++	r := &cat.Rotation
++	sec := func(f float64) time.Duration { return time.Duration(f * float64(time.Second)) }
++	if f, ok := envF("ROT_MINROAR"); ok {
++		r.MinRoarOffset = sec(f)
++	}
++	if f, ok := envF("ROT_RIPLEEWAY"); ok {
++		r.RipLeeway = sec(f)
++	}
++	if f, ok := envF("ROT_BITETIME"); ok {
++		r.BiteTime = sec(f)
++	}
++	if f, ok := envF("ROT_FFDELAY"); ok {
++		r.MaxFfDelay = sec(f)
++	}
++	if f, ok := envF("ROT_USERAKE"); ok {
++		r.UseRake = f > 0
++	}
++	if f, ok := envF("ROT_USEBITE"); ok {
++		r.UseBite = f > 0
++	}
++	if f, ok := envF("ROT_BBITE"); ok {
++		r.BerserkBiteThresh = f
++	}
++	if f, ok := envF("ROT_BFF"); ok {
++		r.BerserkFfThresh = f
++	}
++	if f, ok := envF("ROT_BEARWEAVE"); ok {
++		r.BearweaveType = proto.FeralDruid_Rotation_BearweaveType(int32(f))
++	}
++	if f, ok := envF("ROT_FLOWER"); ok { r.FlowerWeave = f > 0 }
++	if f, ok := envF("ROT_RAKEDPE"); ok {
++		r.RakeDpeCheck = f > 0
++	}
++}
+diff --git a/sim/druid/feral/rotation.go b/sim/druid/feral/rotation.go
+index b6d790f..7ae1727 100644
+--- a/sim/druid/feral/rotation.go
++++ b/sim/druid/feral/rotation.go
+@@ -176,7 +176,7 @@ func (cat *FeralDruid) doTigersFury(sim *core.Simulation) {
+ 
+ 	gcdTimeToRdy := cat.GCD.TimeToReady(sim)
+ 	leewayTime := max(gcdTimeToRdy, cat.latency)
+-	tfEnergyThresh := 40.0 - 10.0*(leewayTime+core.Ternary(cat.ClearcastingAura.IsActive(), 1*time.Second, 0)).Seconds()
++	tfEnergyThresh := envOr("ROT_TFTHRESH", 40.0) - 10.0*(leewayTime+core.Ternary(cat.ClearcastingAura.IsActive(), 1*time.Second, 0)).Seconds()
+ 	tfNow := (cat.CurrentEnergy() < tfEnergyThresh) && !cat.BerserkAura.IsActive()
+ 
+ 	// If Lacerateweaving, then delay Tiger's Fury if Lacerate is due to
+@@ -279,7 +279,7 @@ func (cat *FeralDruid) doRotation(sim *core.Simulation) (bool, time.Duration) {
+ 	mangleNow := !ripNow && cat.MangleCat != nil && (mangleRefreshNow || clipMangle)
+ 
+ 	biteBeforeRip := (curCp >= rotation.MinCombosForBite) && ripDot.IsActive() && cat.SavageRoarAura.IsActive() && rotation.UseBite && cat.canBite(sim)
+-	biteNow := (biteBeforeRip || biteAtEnd) && !isClearcast && curEnergy < 67
++	biteNow := (biteBeforeRip || biteAtEnd) && !isClearcast && curEnergy < envOr("ROT_BITEE", 67)
+ 
+ 	// During Berserk, we additionally add an Energy constraint on Bite
+ 	// usage to maximize the total Energy expenditure we can get.
+@@ -315,7 +315,18 @@ func (cat *FeralDruid) doRotation(sim *core.Simulation) (bool, time.Duration) {
+ 	// come off cooldown. The latter exception is necessary for
+ 	// Lacerateweave rotation since TF timings can drift over time.
+ 	waitForTf := cat.Talents.Berserk && (cat.TigersFury.ReadyAt() <= cat.BerserkAura.Duration) && (cat.TigersFury.ReadyAt()+time.Second < simTimeRemain-cat.BerserkAura.Duration)
++	if envFixBerserk {
++		// Port of original: tf_cd is time-to-ready, not absolute time
++		tfCd := cat.TigersFury.TimeToReady(sim)
++		waitForTf = cat.Talents.Berserk && (tfCd <= cat.BerserkAura.Duration) && (tfCd+time.Second < simTimeRemain-cat.BerserkAura.Duration)
++	}
+ 	berserkNow := cat.Berserk.IsReady(sim) && !waitForTf && ripDot.IsActive() && !isClearcast
++	if berserkNow && curEnergy < envOr("ROT_BERSERK_MINE", 0) {
++		berserkNow = false
++	}
++	if berserkNow && envOr("ROT_BERSERK_AFTERTF", 0) > 0 && !cat.TigersFuryAura.IsActive() && cat.TigersFury.TimeToReady(sim) < 20*time.Second {
++		berserkNow = false
++	}
+ 
+ 	// Additionally, for Lacerateweave rotation, postpone the final Berserk
+ 	// of the fight to as late as possible so as to minimize the impact of
+@@ -334,8 +345,8 @@ func (cat *FeralDruid) doRotation(sim *core.Simulation) (bool, time.Duration) {
+ 	// determining whether to cast it vs. dump Energy first. That puts the
+ 	// Energy threshold for FF usage as 107 minus 10 for the Clearcasted
+ 	// special minus 10 for the FF GCD = 87 Energy.
+-	ffThresh := 87.0
+-	if cat.BerserkAura.IsActive() {
++	ffThresh := envOr("ROT_FFTHRESH", 87.0)
++	if cat.BerserkAura.IsActive() && cat.BerserkAura.RemainingDuration(sim).Seconds() >= envOr("ROT_BFF_TAIL", 0.0) {
+ 		ffThresh = cat.Rotation.BerserkFfThresh
+ 	}
+ 	ffNow := cat.FaerieFire.CanCast(sim, cat.CurrentTarget) && !isClearcast && curEnergy < ffThresh && (!ripNow || (curEnergy < cat.CurrentRipCost()))
+@@ -699,8 +710,10 @@ func (cat *FeralDruid) setupRotation(rotation *proto.FeralDruid_Rotation) {
+ 
+ 	// Use automatic values unless specified
+ 	if rotation.ManualParams {
++		applyEnvOverrides(cat)
+ 		return
+ 	}
++	defer applyEnvOverrides(cat)
+ 
+ 	hasT72P := cat.HasSetBonus(druid.ItemSetDreamwalkerBattlegear, 2)
+ 	hasT84P := cat.HasSetBonus(druid.ItemSetNightsongBattlegear, 4)
+diff --git a/sim/druid/rake.go b/sim/druid/rake.go
+index 45de0a7..3bac3a7 100644
+--- a/sim/druid/rake.go
++++ b/sim/druid/rake.go
+@@ -62,6 +62,10 @@ func (druid *Druid) registerRakeSpell() {
+ 
+ 			if result.Landed() {
+ 				druid.AddComboPoints(sim, 1, spell.ComboPointMetrics())
++				if d := spell.Dot(target); d.IsActive() {
++					AcClip["rake"]++
++					AcClipTime["rake"] += d.RemainingDuration(sim).Seconds()
++				}
+ 				spell.Dot(target).Apply(sim)
+ 			} else {
+ 				spell.IssueRefund(sim)
+diff --git a/sim/druid/rip.go b/sim/druid/rip.go
+index 781fbba..bdd5d82 100644
+--- a/sim/druid/rip.go
++++ b/sim/druid/rip.go
+@@ -78,6 +78,10 @@ func (druid *Druid) registerRipSpell() {
+ 			if result.Landed() {
+ 				spell.SpellMetrics[target.UnitIndex].Hits--
+ 				dot := spell.Dot(target)
++				if dot.IsActive() {
++					AcClip["rip"]++
++					AcClipTime["rip"] += dot.RemainingDuration(sim).Seconds()
++				}
+ 				dot.NumberOfTicks = ripBaseNumTicks
+ 				dot.Apply(sim)
+ 				druid.SpendComboPoints(sim, spell.ComboPointMetrics())
+diff --git a/sim/druid/talents.go b/sim/druid/talents.go
+index 3a63cea..26cd3f5 100644
+--- a/sim/druid/talents.go
++++ b/sim/druid/talents.go
+@@ -1,6 +1,8 @@
+ package druid
+ 
+ import (
++	"os"
++	"strconv"
+ 	"math"
+ 	"time"
+ 
+@@ -353,6 +355,9 @@ func (druid *Druid) applyOmenOfClarity() {
+ 			}
+ 		},
+ 		OnExpire: func(aura *core.Aura, sim *core.Simulation) {
++			if !acCcConsumed {
++				AcCcExpired++
++			}
+ 			for _, spell := range affectedSpells {
+ 				spell.CostMultiplier += 1
+ 			}
+@@ -366,7 +371,10 @@ func (druid *Druid) applyOmenOfClarity() {
+ 
+ 			for _, as := range affectedSpells {
+ 				if as.IsEqual(spell) {
++					AcCcUse[spell.ActionID.SpellID]++
++					acCcConsumed = true
+ 					aura.Deactivate(sim)
++					acCcConsumed = false
+ 					break
+ 				}
+ 			}
+@@ -378,6 +386,10 @@ func (druid *Druid) applyOmenOfClarity() {
+ 	}
+ 
+ 	druid.ProcOoc = func(sim *core.Simulation) {
++		AcCcProcs++
++		if druid.ClearcastingAura.IsActive() {
++			AcCcOverwrite++
++		}
+ 		druid.ClearcastingAura.Activate(sim)
+ 		if lasherweave2P != nil {
+ 			lasherweave2P.Activate(sim)
+@@ -385,12 +397,47 @@ func (druid *Druid) applyOmenOfClarity() {
+ 	}
+ 
+ 	hasOocGlyph := druid.HasMajorGlyph(proto.DruidMajorGlyph_GlyphOfOmenOfClarity)
++	acMode := os.Getenv("AC_FF") == "1"
++	elixirCD := time.Duration(0)
++	if v, err := strconv.Atoi(os.Getenv("AC_ELIXIR_MS")); err == nil && v > 0 {
++		elixirCD = time.Duration(v) * time.Millisecond
++	}
++	barkskin := os.Getenv("AC_BARK") == "1"
++	acProcs := 0
+ 
+ 	druid.RegisterAura(core.Aura{
+ 		Label:    "Omen of Clarity",
+ 		Duration: core.NeverExpires,
+ 		OnReset: func(aura *core.Aura, sim *core.Simulation) {
+ 			aura.Activate(sim)
++			_ = acProcs
++			// AzerothCore extra OoC fishers (off-GCD): Elixir of Detect Lesser Invisibility, Barkskin
++			type fisher struct {
++				cd      time.Duration
++				readyAt time.Duration
++			}
++			fishers := []*fisher{}
++			if elixirCD > 0 {
++				fishers = append(fishers, &fisher{cd: elixirCD})
++			}
++			if barkskin {
++				fishers = append(fishers, &fisher{cd: time.Minute})
++			}
++			if len(fishers) > 0 {
++				core.StartPeriodicAction(sim, core.PeriodicActionOptions{
++					Period: 100 * time.Millisecond,
++					OnAction: func(sim *core.Simulation) {
++						for _, f := range fishers {
++							if sim.CurrentTime >= f.readyAt && !druid.ClearcastingAura.IsActive() && druid.InForm(Cat) {
++								f.readyAt = sim.CurrentTime + f.cd
++								if sim.RandomFloat("AC OoC fisher") < 0.0875 {
++									druid.ProcOoc(sim)
++								}
++							}
++						}
++					},
++				})
++			}
+ 		},
+ 		OnSpellHitDealt: func(aura *core.Aura, sim *core.Simulation, spell *core.Spell, result *core.SpellResult) {
+ 			if !result.Landed() {
+@@ -428,7 +475,7 @@ func (druid *Druid) applyOmenOfClarity() {
+ 					// there is no longer an instant suppression factor
+ 					// we assume 30 targets (25man + pets)
+ 					chanceToProc = 1 - math.Pow(1-chanceToProc, 30)
+-				} else {
++				} else if !(acMode && druid.FaerieFire.IsEqual(spell)) {
+ 					chanceToProc *= 0.666
+ 				}
+ 				if sim.RandomFloat("Clearcasting") < chanceToProc {
+@@ -680,3 +727,11 @@ func (druid *Druid) applyInfectedWounds() {
+ 		},
+ 	})
+ }
++
++
++// AC analyzer instrumentation
++var AcCcUse = map[int32]int{}
++var AcCcExpired, AcCcOverwrite, AcCcProcs int
++var acCcConsumed bool
++var AcClip = map[string]int{}
++var AcClipTime = map[string]float64{}
