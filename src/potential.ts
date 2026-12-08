@@ -8,7 +8,7 @@
 import { ENCOUNTERS, type FightProfile } from './encounters';
 import { comboPoints, MAX_CP, type ComboResult } from './combo';
 import {
-  activeAt, ivTotal, LABEL, skillOf, type Analysis, type Baseline, type Fight, type Interval, type LeanEvent, type LogEvent, type Skill,
+  activeAt, isLeanHit, ivTotal, LABEL, skillOf, type Analysis, type Baseline, type Fight, type Interval, type LeanEvent, type LogEvent, type Skill,
 } from './analyzer';
 
 export type LossKind = 'ability' | 'uptime' | 'finisher' | 'downtime' | 'death' | 'model';
@@ -111,7 +111,7 @@ export function potential(
   if (fight.kind === 'boss') {
     const def = ENCOUNTERS.find((d) => d.name === fight.encounter);
     const names = new Set([...(def?.units ?? []), ...(def?.adds ?? [])]);
-    const ts = lean.filter((e) => e.t >= P0 && e.t <= P1 && e.type !== 'UNIT_DIED' && names.has(e.dstName)).map((e) => e.t);
+    const ts = lean.filter((e) => e.t >= P0 && e.t <= P1 && isLeanHit(e) && names.has(e.dstName)).map((e) => e.t);
     raidHitting = ts.length ? join(ts, 6, 3, P0, P1) : [[P0, P1]];
     profile = def?.profile ?? 'stand';
   }

@@ -1,7 +1,7 @@
 // Feral (cat) druid combat log analyzer for the WotLK 3.3.5a combat log format.
 // Pure functions, no DOM: used by the UI and by the tests.
 
-import { ENCOUNTERS, encounterOf, type EncounterDef } from './encounters';
+import { ENCOUNTERS, encounterOf, REPAIR_WINDOW, type EncounterDef } from './encounters';
 
 export type Skill = 'shred' | 'mangle' | 'rake' | 'rip' | 'bite' | 'roar' | 'ff' | 'tf' | 'berserk';
 export type Interval = [number, number];
@@ -44,8 +44,15 @@ export interface Fight {
   playerDied?: number;
 }
 
-/** Light record used to find boss pulls: damage to encounter creatures and deaths. */
+/**
+ * Light record used to find boss pulls: damage to encounter creatures and deaths, plus two kinds of
+ * defeat for bosses that don't die: DEFEATED (the creature turned from hostile to friendly) and
+ * REPAIR (Mimiron's parts starting Self Repair). For those two, `dst` is the creature itself.
+ */
 export interface LeanEvent { t: number; type: string; dst: string; dstName: string }
+
+/** Damage to an encounter creature (as opposed to a death or defeat marker). */
+export const isLeanHit = (e: LeanEvent) => isDamage(e.type);
 
 export interface EncounterPull {
   def: EncounterDef;
@@ -53,7 +60,7 @@ export interface EncounterPull {
   start: number;
   end: number;
   kill: boolean;
-  deaths: Map<string, number>; // creature name -> death time
+  deaths: Map<string, number>; // creature name -> death (or defeat) time
   firstHit: Map<string, { guid: string; t: number }>; // creature name -> first damage taken
 }
 
@@ -221,6 +228,8 @@ export function skillOf(e: Pick<LogEvent, 'spellId' | 'spellName'>): Skill | nul
 
 const FLAG_PLAYER = 0x400;
 const FLAG_MINE = 0x1;
+const FLAG_FRIENDLY = 0x10;
+const FLAG_HOSTILE = 0x40;
 const isDamage = (t: string) => t === 'SWING_DAMAGE' || t === 'SPELL_DAMAGE' || t === 'SPELL_PERIODIC_DAMAGE' || t === 'RANGE_DAMAGE';
 const dmgAmount = (e: LogEvent) => +e.args[0] || 0;
 
@@ -240,6 +249,8 @@ export class LogLoader {
   private p1 = new LineParser();
   private p2 = new LineParser();
   private catGuids: string[] = [];
+  /** creatures of 'friendly'-defeat encounters seen hostile and not yet defeated */
+  private hostile = new Set<string>();
 
   pass1(line: string): void {
     const cast = line.includes('SPELL_CAST_SUCCESS') && CAT_MARKERS.some((m) => line.includes(m));
@@ -258,6 +269,20 @@ export class LogLoader {
     }
     if (e.type === 'UNIT_DIED' || (isDamage(e.type) && encounterOf(e.dstName))) {
       this.lean.push({ t: e.t, type: e.type, dst: e.dst, dstName: e.dstName });
+    }
+    if (boss) this.defeats(e);
+  }
+
+  /** Defeats of bosses that don't die: see `defeat` in encounters.ts. */
+  private defeats(e: LogEvent): void {
+    for (const [guid, name, flags] of [[e.src, e.srcName, e.srcFlags], [e.dst, e.dstName, e.dstFlags]] as const) {
+      const def = encounterOf(name);
+      if (def?.defeat !== 'friendly' || !def.units.includes(name)) continue;
+      if (flags & FLAG_HOSTILE) this.hostile.add(guid);
+      else if (flags & FLAG_FRIENDLY && this.hostile.delete(guid)) this.lean.push({ t: e.t, type: 'DEFEATED', dst: guid, dstName: name });
+    }
+    if (e.type === 'SPELL_CAST_START' && e.spellName === 'Self Repair' && encounterOf(e.srcName)?.defeat === 'repair') {
+      this.lean.push({ t: e.t, type: 'REPAIR', dst: e.src, dstName: e.srcName });
     }
   }
 
@@ -304,25 +329,42 @@ export function findCats(ev: LogEvent[]): Cat[] {
 
 const PULL_GAP = 30; // seconds without damage to encounter creatures that separates two pulls
 
+/** When each unit was defeated within [from, to], by the encounter's defeat mode. */
+function defeatTimes(def: EncounterDef, lean: LeanEvent[], from: number, to: number): Map<string, number> {
+  const mode = def.defeat ?? 'death';
+  const type = mode === 'death' ? 'UNIT_DIED' : mode === 'friendly' ? 'DEFEATED' : 'REPAIR';
+  const evs = lean.filter((e) => e.type === type && def.units.includes(e.dstName) && e.t >= from && e.t <= to);
+  const out = new Map<string, number>();
+  if (mode !== 'repair') {
+    for (const e of evs) out.set(e.dstName, e.t);
+    return out;
+  }
+  // Mimiron: the first moment every part is in Self Repair at once
+  const last = new Map<string, number>();
+  for (const e of evs) {
+    last.set(e.dstName, e.t);
+    if (def.units.every((u) => last.has(u) && e.t - last.get(u)! <= REPAIR_WINDOW)) return new Map(last);
+  }
+  return out;
+}
+
 export function findEncounters(lean: LeanEvent[]): EncounterPull[] {
   const out: EncounterPull[] = [];
   for (const def of ENCOUNTERS) {
     const names = new Set([...def.units, ...(def.adds ?? [])]);
-    const hits = lean.filter((e) => e.type !== 'UNIT_DIED' && names.has(e.dstName));
+    const hits = lean.filter((e) => isLeanHit(e) && names.has(e.dstName));
     if (!hits.length) continue;
+    const gap = def.gap ?? PULL_GAP;
     const groups: LeanEvent[][] = [];
     for (const h of hits) {
       const g = groups[groups.length - 1];
-      if (g && h.t - g[g.length - 1].t <= PULL_GAP) g.push(h); else groups.push([h]);
+      if (g && h.t - g[g.length - 1].t <= gap) g.push(h); else groups.push([h]);
     }
     let pull = 0;
     groups.forEach((g) => {
       const start = g[0].t;
       const lastHit = g[g.length - 1].t;
-      const deaths = new Map<string, number>();
-      for (const e of lean) {
-        if (e.type === 'UNIT_DIED' && def.units.includes(e.dstName) && e.t >= start && e.t <= lastHit + 10) deaths.set(e.dstName, e.t);
-      }
+      const deaths = defeatTimes(def, lean, start, lastHit + 10);
       const firstHit = new Map<string, { guid: string; t: number }>();
       for (const h of g) if (!firstHit.has(h.dstName)) firstHit.set(h.dstName, { guid: h.dst, t: h.t });
       const kill = def.units.every((u) => deaths.has(u));
@@ -341,12 +383,22 @@ export function fightsFor(ev: LogEvent[], lean: LeanEvent[], guid: string): Figh
   for (const p of pulls) {
     const inside = mine.filter((e) => e.t >= p.start && e.t <= p.end);
     if (!inside.some((e) => e.type === 'SPELL_CAST_SUCCESS' || isDamage(e.type))) continue;
-    // main target: the boss unit you damaged most
-    const dmg = new Map<string, number>();
-    for (const e of inside) if (isDamage(e.type) && p.def.units.includes(e.dstName)) dmg.set(e.dstName, (dmg.get(e.dstName) ?? 0) + dmgAmount(e));
-    const name = [...dmg.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? p.def.units.find((u) => p.firstHit.has(u)) ?? p.def.units[0];
+    // main target: the boss unit you damaged most (by GUID: Mimiron has two units named "Leviathan Mk II")
+    // If no boss unit was hit (a wipe before the boss is attackable, e.g. Yogg-Saron phase 1), the add hit most.
+    const topHit = (names: string[]) => {
+      const dmg = new Map<string, { name: string; dmg: number }>();
+      for (const e of inside) {
+        if (!isDamage(e.type) || !names.includes(e.dstName)) continue;
+        const d = dmg.get(e.dst) ?? { name: e.dstName, dmg: 0 };
+        d.dmg += dmgAmount(e);
+        dmg.set(e.dst, d);
+      }
+      return [...dmg.entries()].sort((a, b) => b[1].dmg - a[1].dmg)[0];
+    };
+    const top = topHit(p.def.units) ?? topHit(p.def.adds ?? []);
+    const name = top?.[1].name ?? p.def.units.find((u) => p.firstHit.has(u)) ?? p.def.units[0];
     const hit = p.firstHit.get(name);
-    const target = inside.find((e) => e.dstName === name)?.dst ?? hit?.guid ?? null;
+    const target = top?.[0] ?? hit?.guid ?? null;
     const died = ev.find((e) => e.type === 'UNIT_DIED' && e.dst === guid && e.t >= p.start && e.t <= p.end);
     fights.push({
       kind: 'boss', start: p.start, end: p.end, duration: p.end - p.start,

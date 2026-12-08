@@ -11,7 +11,7 @@ Upload a World of Warcraft **3.3.5a** combat log (`WoWCombatLog.txt`) and see ho
 - whether the haste potion lined up with Hyperspeed Accelerators, the Berserking racial, Bloodlust/Heroism and Berserk
 - a timeline of the fight with modelled energy, buffs, debuffs and every cast
 - every feral in the fight side by side: DPS and uses per minute per ability vs the sim (click a name to switch player; the selected boss stays)
-- boss pulls detected automatically and grouped by raid and wing (Naxxramas, Obsidian Sanctum, Eye of Eternity, Vault of Archavon), with kill/wipe, your death, and trash fights listed separately
+- boss pulls detected automatically and grouped by raid and wing (Naxxramas, Obsidian Sanctum, Eye of Eternity, Vault of Archavon, Ulduar), with kill/wipe, your death, and trash fights listed separately
 
 Everything runs in the browser. The log file is never uploaded anywhere.
 
@@ -42,6 +42,8 @@ tests/
   analyzer.test.ts tests against the dummy log
   raid.test.ts     boss detection and analysis on the raid sample
   potential.test.ts combo points, sim-model consistency and the potential breakdown
+  ulduar.test.ts   Ulduar boss detection (bosses that don't die, Mimiron, wipes) on fixtures/ulduar-sample.txt.gz
+  fixtures/ulduar-sample.txt.gz  trimmed Ulduar raid night (~0.6 MB, 9 MB unpacked), tests only
 tools/baseline/
   wowsims.patch       changes to wowsims used to produce the baseline
   run-sims.sh         runs the 152 sim scenarios (solo/raid × P1–P4 × 60–600 s every 30 s), in parallel
@@ -139,16 +141,25 @@ Fights are labelled stand-and-hit (Patchwerk, Loatheb, …: most reliable), move
 
 ## Boss fights
 
-A pull is found from damage taken by the encounter's creatures (anyone's damage, not just yours) and ends when every boss in it dies (kill) or when it stops taking damage for 30 s (wipe). Within a pull:
+A pull is found from damage taken by the encounter's creatures (anyone's damage, not just yours) and ends when every boss in it is defeated (kill) or when it stops taking damage for 30 s (wipe; 60 s for Mimiron, whose phase transitions are longer). Within a pull:
 
 - the analysis starts at your first action (DPS still divides by the whole pull) and stops if you die
 - the main target is the boss you hit the most (one of the Four Horsemen, for example)
 - Rip/Rake/Mangle uptime is measured over the time you were actually hitting the main target, so phases on adds (Gothik, Sartharion drakes) and target swaps don't count against you
 
-To add a raid, append its bosses to `src/encounters.ts` (English creature names; `adds` start the pull, `units` must all die for a kill).
+Ulduar bosses that don't die are handled too:
+
+- **Hodir, Thorim, Freya, Algalon**: no `UNIT_DIED`; the boss turns from hostile to friendly when defeated (its unit flags change, e.g. `0x10a48` → `0x10a18`), and that moment ends the pull as a kill. A boss that was never hostile (Algalon before the pull, the keepers in the Yogg-Saron fight) doesn't count.
+- **Mimiron**: one pull from Leviathan Mk II to phase 4. It's a kill when all three parts are down at once, i.e. Leviathan Mk II, VX-001 and the Aerial Command Unit each start *Self Repair* within 15 s of each other. One part repairing on its own is not a kill.
+- **Thorim**: only the arena and gauntlet adds start the pull. The pre-event (Jormungar Behemoth, Captured Mercenary …, Dark Rune Acolyte) is often fought long before Thorim is engaged, so it stays trash.
+- **Yogg-Saron**: Guardians, tentacles and the Brain are part of the pull, so phases 1 and 2 count. On a wipe before Yogg-Saron is up, the main target is the add you hit most.
+- The Freya elders are listed as their own optional bosses.
+
+To add a raid, append its bosses to `src/encounters.ts` (English creature names; `adds` start the pull, `units` must all be defeated for a kill; `defeat` says how: `death` by default, `friendly` or `repair`; `gap` overrides the 30 s wipe gap).
 
 ## Limitations
 
 - The sim uses preset P1–P4 gear, so its DPS is only indicative. The page picks the phase whose DPS is closest to yours. The proportions (uses per minute, uptimes, waste) are what to compare.
 - Spell names are matched in English (with spell IDs where they're unambiguous), so logs from non-English clients may miss some events.
 - One target per fight: the one you did the most damage to.
+- Flame Leviathan is detected, but in vehicles there are no cat abilities to analyse.
